@@ -1,26 +1,140 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Palette Nour Web — aucune autre couleur de marque */
+@theme {
+  --color-marine: #0b1f3a;
+  --color-marine-soft: #132c4f;
+  --color-electrique: #2563eb;
+  --color-electrique-clair: #93b4f5;
+  --color-casse: #f8fafc;
+  --color-gris: #e2e8f0;
+  --color-texte: #0b1f3a;
+  --color-texte-doux: #475569;
+
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-bricolage);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+html {
+  scroll-behavior: smooth;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/*
+ * Décalage sous l'en-tête fixe (4rem) quand on arrive sur une section par un lien.
+ * scroll-margin est respecté par la navigation de Next.js, contrairement à scroll-padding.
+ */
+:where(main [id]) {
+  scroll-margin-top: 5.5rem;
+}
+
+/* Soulignement lumineux qui se trace sous les mots clés du titre d'accueil */
+.trace-underline {
+  background-image: linear-gradient(90deg, var(--color-electrique), var(--color-electrique-clair));
+  background-repeat: no-repeat;
+  background-position: 0 92%;
+  background-size: 100% 0.09em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .trace-underline {
+    animation: trace 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: var(--delay, 0.3s);
+  }
+}
+@keyframes trace {
+  from {
+    background-size: 0% 0.09em;
+  }
+}
+
+/* Apparition douce d'un contenu qui change (onglets) */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Légère flottaison des cartes d'illustration du hero */
+@media (prefers-reduced-motion: no-preference) {
+  .float-slow {
+    animation: float 6s ease-in-out infinite;
+  }
+}
+@keyframes float {
+  50% {
+    transform: translateY(-6px);
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-casse);
+  color: var(--color-texte);
+}
+
+::selection {
+  background: var(--color-electrique);
+  color: white;
+}
+
+/* Halo « Nour » : la lumière bleue discrète de la marque */
+.halo {
+  position: relative;
+  isolation: isolate;
+}
+.halo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 55% at 78% 30%, rgb(37 99 235 / 0.35), transparent 70%),
+    radial-gradient(40% 40% at 10% 100%, rgb(37 99 235 / 0.18), transparent 70%);
+}
+
+/* Trame de points discrète pour les zones bleu marine */
+.dot-grid {
+  background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Rayon de lumière : fine ligne bleue qui s'éteint sur les bords */
+.light-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-electrique) 30%, var(--color-electrique-clair) 50%, var(--color-electrique) 70%, transparent);
+}
+
+/* Petite barre lumineuse avant les surtitres */
+.eyebrow-bar::before {
+  content: "";
+  display: inline-block;
+  width: 1.5rem;
+  height: 2px;
+  margin-right: 0.75rem;
+  vertical-align: middle;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+/* Apparition douce des sections, désactivée si l'utilisateur réduit les animations */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}
+/* Fondu uniquement : un déplacement fausserait la position visée par les liens du menu. */
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

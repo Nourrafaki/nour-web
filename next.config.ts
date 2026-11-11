@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Masque le petit bouton « N » de Next.js en développement
+  devIndicators: false,
   turbopack: {
     rules: {
       "*.css": {

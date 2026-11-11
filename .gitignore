@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Le modèle de variables peut être partagé (aucune valeur secrète)
+!.env.example
