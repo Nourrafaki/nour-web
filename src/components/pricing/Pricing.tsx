@@ -3,7 +3,11 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { showDrafts } from "@/components/ui/Draft";
 import { container } from "@/components/ui/styles";
-import { siteConfig, type Offer, type OfferId } from "@/lib/site-config";
+import { Comparison } from "./Comparison";
+import { getContent } from "@/lib/content";
+import { getDictionary, type Dictionary } from "@/lib/dictionary";
+import type { Lang } from "@/lib/i18n";
+import type { Offer, OfferId } from "@/lib/site-config";
 
 /** Événement écouté par le formulaire pour présélectionner la formule. */
 export const OFFER_EVENT = "nour:choisir-formule";
@@ -11,9 +15,6 @@ export const OFFER_EVENT = "nour:choisir-formule";
 function sendToForm(value: OfferId | "indecis") {
   window.dispatchEvent(new CustomEvent<string>(OFFER_EVENT, { detail: value }));
 }
-
-const offers = siteConfig.offers;
-
 
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -61,12 +62,14 @@ function OfferIcon({ id }: { id: OfferId }) {
 /* ---------- Carte d'une formule ---------- */
 
 function OfferCard({
+  t,
   offer,
   index,
   selected,
   onSelect,
   cardRef,
 }: {
+  t: Dictionary;
   offer: Offer;
   index: number;
   selected: boolean;
@@ -80,7 +83,8 @@ function OfferCard({
     event.currentTarget.style.setProperty("--y", `${event.clientY - box.top}px`);
   }
 
-  const amount = offer.price.replace(/\s*DH$/, "");
+  // Le montant seul (« 3 500 ») ; l'unité (DH ou درهم) vient du dictionnaire.
+  const amount = offer.price.replace(/[^\d\s]/g, "").trim();
 
   return (
     <article
@@ -106,6 +110,8 @@ function OfferCard({
           }, transparent 65%)`,
         }}
       />
+      {/* Bordure lumineuse qui tourne autour de la carte choisie */}
+      {selected && <div aria-hidden="true" className="glow-border" />}
       {/* Liseré lumineux en haut de la carte choisie */}
       <div
         aria-hidden="true"
@@ -126,34 +132,48 @@ function OfferCard({
           }`}
           aria-hidden={!selected}
         >
-          Correspond à votre besoin
+          {t.pricing.matches}
         </span>
       </div>
 
       <p className={`relative mt-6 text-sm font-medium ${selected ? "text-electrique" : "text-electrique-clair"}`}>
-        Formule {index + 1} — {offer.level}
+        {t.pricing.formulaN(index + 1, offer.level)}
       </p>
       <h3 id={`formule-${offer.id}`} className="relative mt-2 font-display text-2xl font-bold">
         {offer.name}
       </h3>
 
       <p className="relative mt-5 flex items-baseline gap-2">
-        <span className="font-display text-5xl font-bold tracking-tight lg:text-[3.4rem]">{amount}</span>
-        <span className={`text-lg font-semibold ${selected ? "text-texte-doux" : "text-white/60"}`}>DH</span>
+        <span data-count className="font-display text-5xl font-bold tabular-nums tracking-tight lg:text-[3.4rem]">{amount}</span>
+        <span className={`text-lg font-semibold ${selected ? "text-texte-doux" : "text-white/60"}`}>{t.currency}</span>
       </p>
+
+      {offer.delay && (
+        <p
+          className={`relative mt-3 inline-flex w-fit items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${
+            selected ? "bg-electrique/10 text-electrique" : "bg-white/10 text-white/80"
+          }`}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+          {t.pricing.delay(offer.delay)}
+        </p>
+      )}
 
       <div className={`relative my-6 h-px ${selected ? "bg-gris" : "bg-white/10"}`} />
 
       <dl className="relative flex-1 space-y-5 text-[15px] leading-relaxed">
         <div>
           <dt className={`text-xs font-semibold uppercase tracking-[0.12em] ${selected ? "text-electrique" : "text-electrique-clair"}`}>
-            Pour qui
+            {t.pricing.forWho}
           </dt>
           <dd className={`mt-1.5 ${selected ? "text-texte-doux" : "text-white/75"}`}>{offer.forWho}</dd>
         </div>
         <div>
           <dt className={`text-xs font-semibold uppercase tracking-[0.12em] ${selected ? "text-electrique" : "text-electrique-clair"}`}>
-            Le résultat
+            {t.pricing.result}
           </dt>
           <dd className={`mt-1.5 ${selected ? "text-marine" : "text-white"}`}>{offer.result}</dd>
         </div>
@@ -161,7 +181,7 @@ function OfferCard({
         {offer.included.length > 0 && (
           <div>
             <dt className={`text-xs font-semibold uppercase tracking-[0.12em] ${selected ? "text-electrique" : "text-electrique-clair"}`}>
-              Inclus
+              {t.pricing.included}
             </dt>
             <dd>
               <ul className="mt-2 space-y-2">
@@ -174,9 +194,7 @@ function OfferCard({
                   </li>
                 ))}
               </ul>
-              {offer.delay && (
-                <p className={`mt-3 ${selected ? "text-texte-doux" : "text-white/60"}`}>Délai indicatif : {offer.delay}</p>
-              )}
+
             </dd>
           </div>
         )}
@@ -184,19 +202,19 @@ function OfferCard({
         {offer.extras.length > 0 && (
           <div>
             <dt className={`text-xs font-semibold uppercase tracking-[0.12em] ${selected ? "text-electrique" : "text-electrique-clair"}`}>
-              En option, facturé à part
+              {t.pricing.extras}
             </dt>
             <dd className={`mt-1.5 ${selected ? "text-texte-doux" : "text-white/65"}`}>{offer.extras.join(" · ")}</dd>
           </div>
         )}
       </dl>
 
-      {offer.included.length === 0 && showDrafts && (
+      {showDrafts && offer.toDecide.length > 0 && (
         <details className="relative mt-5 rounded-xl border border-dashed border-electrique/60 bg-electrique/10 p-3 text-sm">
           <summary className={`cursor-pointer font-semibold ${selected ? "text-electrique" : "text-electrique-clair"}`}>
-            À décider avant d&apos;afficher le détail ({offer.toDecide.length})
+            {t.pricing.toDecide} ({offer.toDecide.length})
           </summary>
-          <ul className={`mt-2 list-disc space-y-1 pl-5 ${selected ? "text-texte-doux" : "text-white/70"}`}>
+          <ul className={`mt-2 list-disc space-y-1 ps-5 ${selected ? "text-texte-doux" : "text-white/70"}`}>
             {offer.toDecide.map((point) => (
               <li key={point}>{point}</li>
             ))}
@@ -214,9 +232,11 @@ function OfferCard({
             : "bg-white text-marine hover:bg-casse"
         }`}
       >
-        Demander un devis
-        <span className="sr-only"> pour la formule {offer.name}</span>
-        <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span>
+        {t.pricing.cardCta}
+        <span className="sr-only">{t.pricing.cardCtaFor(offer.name)}</span>
+        <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5">
+          {t.arrow}
+        </span>
       </a>
     </article>
   );
@@ -224,7 +244,9 @@ function OfferCard({
 
 /* ---------- Section ---------- */
 
-export function Pricing() {
+export function Pricing({ lang }: { lang: Lang }) {
+  const t = getDictionary(lang);
+  const offers = getContent(lang).offers;
   const [selected, setSelected] = useState<OfferId | "indecis" | null>(null);
   const [visibleIndex, setVisibleIndex] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -237,8 +259,11 @@ export function Pricing() {
     const track = trackRef.current;
     const card = cardRefs.current[id];
     if (!track || !card || track.scrollWidth <= track.clientWidth) return;
-    track.scrollTo({
-      left: card.offsetLeft - (track.clientWidth - card.clientWidth) / 2,
+    // Écart entre le centre de la carte et celui du carrousel : juste dans les deux sens de lecture.
+    const trackBox = track.getBoundingClientRect();
+    const cardBox = card.getBoundingClientRect();
+    track.scrollBy({
+      left: cardBox.left + cardBox.width / 2 - (trackBox.left + trackBox.width / 2),
       behavior: prefersReducedMotion() ? "auto" : "smooth",
     });
   }
@@ -261,13 +286,15 @@ export function Pricing() {
   function onTrackScroll() {
     const track = trackRef.current;
     if (!track) return;
-    const center = track.scrollLeft + track.clientWidth / 2;
+    const trackBox = track.getBoundingClientRect();
+    const center = trackBox.left + trackBox.width / 2;
     let closest = 0;
     let distance = Infinity;
     offers.forEach((offer, index) => {
       const card = cardRefs.current[offer.id];
       if (!card) return;
-      const d = Math.abs(card.offsetLeft + card.clientWidth / 2 - center);
+      const cardBox = card.getBoundingClientRect();
+      const d = Math.abs(cardBox.left + cardBox.width / 2 - center);
       if (d < distance) {
         distance = d;
         closest = index;
@@ -278,34 +305,35 @@ export function Pricing() {
 
   const guideOptions = [
     ...offers.map((offer) => ({ value: offer.id as OfferId | "indecis", label: offer.need })),
-    { value: "indecis" as const, label: "Je ne sais pas encore" },
+    { value: "indecis" as const, label: t.pricing.dontKnow },
   ];
 
   return (
-    <section id="offres" className="halo reveal relative overflow-hidden bg-marine py-20 text-white sm:py-28">
+    <section id="offres" data-glow className="halo relative overflow-hidden bg-marine py-20 text-white sm:py-28">
+      <div aria-hidden="true" className="cursor-glow" />
       <div aria-hidden="true" className="dot-grid absolute inset-0 [mask-image:radial-gradient(ellipse_at_top,black,transparent_75%)]" />
       <div aria-hidden="true" className="light-line absolute inset-x-0 top-0" />
 
       <div className={`${container} relative`}>
         {/* En-tête */}
-        <div className="mx-auto max-w-3xl text-center">
+        <div data-stagger className="mx-auto max-w-3xl text-center">
           <p className="eyebrow-bar text-sm font-semibold uppercase tracking-[0.14em] text-electrique-clair">
-            Offres et tarifs
+            {t.pricing.eyebrow}
           </p>
-          <h2 className="mt-4 font-display text-3xl font-bold leading-[1.1] tracking-tight sm:text-5xl">
-            Trois formules, des prix{" "}
-            <span className="bg-linear-to-r from-electrique-clair to-white bg-clip-text text-transparent">
-              annoncés dès le départ.
+          <h2 data-split className="mt-4 font-display text-3xl font-bold leading-[1.1] tracking-tight sm:text-5xl">
+            {t.pricing.titleStart}{" "}
+            <span className="bg-linear-to-r from-electrique-clair to-white bg-clip-text text-transparent rtl:bg-linear-to-l">
+              {t.pricing.titleHighlight}
             </span>
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-white/70">
-            Dites-nous ce dont vous avez besoin : la formule adaptée s&apos;éclaire.
+            {t.pricing.intro}
           </p>
         </div>
 
         {/* Guide interactif */}
-        <fieldset className="mx-auto mt-10 max-w-4xl">
-          <legend className="sr-only">De quoi avez-vous besoin ?</legend>
+        <fieldset data-reveal className="mx-auto mt-10 max-w-4xl">
+          <legend className="sr-only">{t.pricing.needLegend}</legend>
           <div className="flex flex-wrap justify-center gap-2.5">
             {guideOptions.map((option) => {
               const active = selected === option.value;
@@ -334,22 +362,20 @@ export function Pricing() {
 
           <div aria-live="polite" className="mx-auto mt-6 min-h-14 max-w-2xl">
             {selected === "indecis" ? (
-              <div className="flex flex-col items-center gap-4 rounded-2xl border border-white/15 bg-white/5 p-5 text-center sm:flex-row sm:text-left">
-                <p className="flex-1 text-white/80">
-                  Pas de souci : décrivez votre activité en quelques lignes, nous vous conseillerons la formule adaptée.
-                </p>
+              <div className="flex flex-col items-center gap-4 rounded-2xl border border-white/15 bg-white/5 p-5 text-center sm:flex-row sm:text-start">
+                <p className="flex-1 text-white/80">{t.pricing.undecidedText}</p>
                 <a
                   href="#devis"
                   onClick={() => sendToForm("indecis")}
                   className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-electrique px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-electrique/30 hover:bg-[#1d4fd8]"
                 >
-                  Décrire mon projet →
+                  {t.pricing.describe} {t.arrow}
                 </a>
               </div>
             ) : selectedIndex >= 0 ? (
-              <div className="flex flex-col items-center gap-4 rounded-2xl border border-electrique/40 bg-electrique/10 p-5 text-center sm:flex-row sm:text-left">
+              <div className="flex flex-col items-center gap-4 rounded-2xl border border-electrique/40 bg-electrique/10 p-5 text-center sm:flex-row sm:text-start">
                 <div className="flex-1">
-                  <p className="text-sm text-electrique-clair">Notre recommandation</p>
+                  <p className="text-sm text-electrique-clair">{t.pricing.recommendation}</p>
                   <p className="mt-0.5 text-white">
                     <strong className="font-display text-lg">{offers[selectedIndex].name}</strong>
                     <span className="text-white/70"> — {offers[selectedIndex].price}</span>
@@ -363,20 +389,20 @@ export function Pricing() {
                     onClick={() => sendToForm(offers[selectedIndex].id)}
                     className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-electrique px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-electrique/30 hover:bg-[#1d4fd8]"
                   >
-                    Demander un devis pour cette formule
+                    {t.pricing.quoteForThis}
                   </a>
                   <button
                     type="button"
                     onClick={() => showOffer(offers[selectedIndex].id)}
                     className="text-sm font-semibold text-electrique-clair underline-offset-4 hover:underline"
                   >
-                    Voir le détail de la formule ↓
+                    {t.pricing.seeDetail}
                   </button>
                 </div>
               </div>
             ) : (
               <p className="text-center text-sm text-white/60">
-                Choisissez votre besoin ci-dessus, ou comparez directement les formules.
+                {t.pricing.chooseHint}
               </p>
             )}
           </div>
@@ -384,9 +410,9 @@ export function Pricing() {
 
         {/* Frise de progression (ordinateur) */}
         <div aria-hidden="true" className="relative mx-auto mt-12 hidden md:block">
-          <div className="absolute left-[16.66%] right-[16.66%] top-[7px] h-px bg-white/15" />
+          <div className="absolute inset-x-[16.66%] top-[7px] h-px bg-white/15" />
           <div
-            className="absolute left-[16.66%] top-[7px] h-px bg-linear-to-r from-electrique to-electrique-clair shadow-[0_0_8px_1px] shadow-electrique/70 transition-[width] duration-700 ease-out"
+            className="absolute start-[16.66%] top-[7px] h-px bg-linear-to-r rtl:bg-linear-to-l from-electrique to-electrique-clair shadow-[0_0_8px_1px] shadow-electrique/70 transition-[width] duration-700 ease-out"
             style={{ width: selectedIndex >= 0 ? `${selectedIndex * 33.33}%` : "0%" }}
           />
           <div className="grid grid-cols-3">
@@ -413,11 +439,13 @@ export function Pricing() {
         {/* Cartes : carrousel sur téléphone, grille sur ordinateur */}
         <div
           ref={trackRef}
+          data-stagger="tilt"
           onScroll={onTrackScroll}
           className="relative -mx-4 mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-[8%] pb-6 pt-4 [scrollbar-width:none] sm:-mx-6 md:mx-0 md:grid md:grid-cols-3 md:items-stretch md:gap-6 md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden"
         >
           {offers.map((offer, index) => (
             <OfferCard
+              t={t}
               key={offer.id}
               offer={offer}
               index={index}
@@ -437,16 +465,17 @@ export function Pricing() {
               key={offer.id}
               type="button"
               onClick={() => scrollToCard(offer.id)}
-              aria-label={`Voir la formule ${offer.name}`}
+              aria-label={t.pricing.seeOffer(offer.name)}
               aria-current={index === visibleIndex}
               className={`h-2 rounded-full transition-all ${index === visibleIndex ? "w-6 bg-electrique-clair" : "w-2 bg-white/30"}`}
             />
           ))}
         </div>
 
-        <p className="mx-auto mt-10 max-w-2xl text-center text-sm leading-relaxed text-white/60">
-          Les prix affichés sont ceux des formules. Le contenu exact de votre projet est confirmé dans un
-          devis écrit avant le démarrage.
+        <Comparison lang={lang} />
+
+        <p data-reveal className="mx-auto mt-10 max-w-2xl text-center text-sm leading-relaxed text-white/60">
+          {t.pricing.paymentNote(getContent(lang).payment)}
         </p>
       </div>
     </section>

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { getContent } from "./content";
+import { homePath, type Lang } from "./i18n";
 import { isPlaceholder, siteConfig } from "./site-config";
 
 /**
@@ -18,19 +20,37 @@ function getBaseUrl(): string {
 
 export const baseUrl = getBaseUrl();
 
-export const defaultMetadata: Metadata = {
-  metadataBase: new URL(baseUrl),
-  title: {
-    default: `${siteConfig.name} — Sites web pour commerces, restaurants et prestataires au Maroc`,
-    template: `%s — ${siteConfig.name}`,
-  },
-  description: siteConfig.description,
-  openGraph: {
-    type: "website",
+/** Les deux versions de l'accueil, pour que Google propose la bonne langue. */
+export const languageAlternates = { fr: "/", ar: "/ar", "x-default": "/" };
+
+const titles: Record<Lang, { title: string; ogTitle: string; locale: string }> = {
+  fr: {
+    title: `${siteConfig.name} — Sites web pour commerces, restaurants et prestataires au Maroc`,
+    ogTitle: `${siteConfig.name} — Un site professionnel pour être trouvé, compris et contacté`,
     locale: "fr_MA",
-    siteName: siteConfig.name,
-    title: `${siteConfig.name} — Votre activité mérite un site qui donne envie de vous contacter`,
-    description: siteConfig.description,
   },
-  alternates: { canonical: "/" },
+  ar: {
+    title: `${siteConfig.name} — مواقع للمحلات، المطاعم ومقدمي الخدمات فالمغرب`,
+    ogTitle: `${siteConfig.name} — موقع احترافي باش الزبناء يلقاوك، يفهموك، يتصلو معك`,
+    locale: "ar_MA",
+  },
 };
+
+export function defaultMetadata(lang: Lang): Metadata {
+  const { description } = getContent(lang);
+  const text = titles[lang];
+  return {
+    metadataBase: new URL(baseUrl),
+    title: { default: text.title, template: `%s — ${siteConfig.name}` },
+    description,
+    openGraph: {
+      type: "website",
+      locale: text.locale,
+      alternateLocale: lang === "ar" ? "fr_MA" : "ar_MA",
+      siteName: siteConfig.name,
+      title: text.ogTitle,
+      description,
+    },
+    alternates: { canonical: homePath(lang), languages: languageAlternates },
+  };
+}

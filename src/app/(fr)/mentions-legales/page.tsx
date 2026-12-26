@@ -65,8 +65,9 @@ export default function MentionsLegales() {
         <section id="donnees">
           <h2>Données personnelles</h2>
           <p className="mt-3">
-            Les informations envoyées par le formulaire de devis (nom, e-mail ou numéro de téléphone,
-            formule souhaitée et description du projet) servent uniquement à répondre à votre demande.
+            Le formulaire de devis ne stocke aucune donnée sur ce site : il prépare un message que vous envoyez
+            vous-même par WhatsApp (service de Meta). Les informations de ce message (nom, e-mail ou numéro de
+            téléphone, formule souhaitée et description du projet) servent uniquement à répondre à votre demande.
           </p>
           {email && (
             <p className="mt-3">

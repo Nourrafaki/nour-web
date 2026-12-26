@@ -28,7 +28,7 @@ export type Offer = {
   included: string[];
   /** Éléments facturés à part, s'ils sont définis. */
   extras: string[];
-  /** Délai indicatif confirmé, ou null. */
+  /** Délai indicatif confirmé (compté après réception des contenus), ou null. */
   delay: string | null;
   /** Points à décider avant d'afficher le détail (visibles seulement sur votre PC). */
   toDecide: string[];
@@ -43,28 +43,57 @@ export type FaqItem = {
   confirmed: boolean;
 };
 
-export type AudienceId = "restaurant" | "commerce" | "services" | "boutique";
+export type ComparisonRow = { label: string } & Record<OfferId, boolean | string | null>;
+
+export type AudienceId =
+  | "restaurant"
+  | "commerce"
+  | "boutique"
+  | "services"
+  | "beaute"
+  | "tourisme"
+  | "immobilier"
+  | "artisans"
+  | "formation"
+  | "auto";
 
 export type Audience = {
   id: AudienceId;
   label: string;
+  /** Résumé affiché sous le nom dans la grille des activités. */
+  short: string;
   title: string;
   intro: string;
   /** Ce que le site peut aider à présenter ou à faciliter (exemples concrets). */
   examples: string[];
+  /** Contenu de la démonstration fictive, pour les activités sans maquette dédiée. */
+  demo?: { name: string; tagline: string; items: string[]; cta: string };
 };
 
-const commonDecisions = [
-  "Nombre de pages ou de sections",
-  "Nom de domaine inclus ? durée ? renouvellement ?",
-  "Hébergement inclus ? durée ? qui paie ensuite ?",
-  "Nombre de séries de modifications",
-  "Langues (FR, AR, EN)",
-  "Formulaire, bouton WhatsApp, carte Google Maps ?",
-  "Délai indicatif",
-];
+/** Contenu du site dans une langue (le français ici, l'arabe dans site-config-ar.ts). */
+export type SiteContent = {
+  name: string;
+  tagline: string;
+  description: string;
+  url: string;
+  contact: { email: string; whatsapp: string; city: string; zone: string; responseDelay: string };
+  offers: Offer[];
+  comparison: ComparisonRow[];
+  audiences: Audience[];
+  steps: { title: string; text: string }[];
+  payment: string;
+  quotePreparation: { weAsk: string[]; quoteStates: string[] };
+  about: { bio: string };
+  faq: FaqItem[];
+  legal: { owner: string; status: string; ice: string; address: string; host: string };
+};
 
-export const siteConfig = {
+const commonDecisions = ["Nombre de séries de modifications", "Langues (FR, AR, EN)"];
+
+/** Éléments qui peuvent être facturés séparément (confirmé). */
+const commonExtras = ["Nom de domaine", "Hébergement", "Rédaction des textes", "Création de photos"];
+
+export const siteConfig: SiteContent = {
   name: "Nour Web",
   tagline: "Agence marocaine de création de sites internet",
   description:
@@ -73,10 +102,12 @@ export const siteConfig = {
   url: "https://[NOM DE DOMAINE]",
 
   contact: {
-    email: "[E-MAIL]",
+    email: "nourweb7@gmail.com",
     /** Format international sans + ni espaces, ex. 212600000000 */
-    whatsapp: "[NUMÉRO WHATSAPP]",
+    whatsapp: "212783682252",
     city: "[VILLE]",
+    /** Zone d'intervention (confirmée). */
+    zone: "Partout au Maroc, à distance",
     /** Délai de réponse que vous pouvez tenir, ex. « 24 heures ouvrées ». */
     responseDelay: "[DÉLAI DE RÉPONSE]",
   },
@@ -91,9 +122,16 @@ export const siteConfig = {
       price: "2 000 DH",
       forWho: "Pour une activité qui veut une première présence en ligne simple.",
       result: "Vos clients trouvent l'essentiel au même endroit : qui vous êtes, ce que vous proposez et comment vous joindre.",
-      included: [],
-      extras: [],
-      delay: null,
+      included: [
+        "Jusqu'à 3 pages : Accueil, Services, Contact",
+        "Design personnalisé selon votre identité",
+        "Adapté au téléphone et à l'ordinateur",
+        "Formulaire de contact",
+        "Bouton WhatsApp",
+        "Liens vers vos réseaux sociaux",
+      ],
+      extras: commonExtras,
+      delay: "environ 1 semaine",
       toDecide: commonDecisions,
     },
     {
@@ -106,9 +144,18 @@ export const siteConfig = {
       forWho:
         "Pour une entreprise qui veut présenter ses services et ses informations sur plusieurs sections ou pages.",
       result: "Chaque service est expliqué clairement, ce qui aide vos clients à comprendre votre offre avant de vous contacter.",
-      included: [],
-      extras: [],
-      delay: null,
+      included: [
+        "Jusqu'à 5 pages : Accueil, À propos, Services, Réalisations ou Galerie, Contact",
+        "Design personnalisé",
+        "Adapté au téléphone et à l'ordinateur",
+        "Formulaire de contact",
+        "Bouton WhatsApp",
+        "Liens vers vos réseaux sociaux",
+        "Carte Google Maps intégrée",
+        "Optimisation SEO de base",
+      ],
+      extras: commonExtras,
+      delay: "environ 2 semaines",
       toDecide: commonDecisions,
     },
     {
@@ -120,22 +167,42 @@ export const siteConfig = {
       price: "7 000 DH",
       forWho: "Pour un commerce qui veut présenter ses produits et recevoir des commandes en ligne.",
       result: "Vos produits sont présentés dans un catalogue et vos clients peuvent passer commande en ligne.",
-      included: [],
-      extras: [],
-      delay: null,
-      toDecide: [
-        ...commonDecisions,
-        "Nombre de produits maximum",
-        "Paiement : à la livraison, virement, en ligne ?",
-        "Gestion des commandes par le client ?",
+      included: [
+        "Les pages principales de votre boutique",
+        "Catalogue jusqu'à 30 produits au lancement",
+        "Catégories de produits",
+        "Panier et commande en ligne",
+        "Moyens de contact ou de commande convenus ensemble",
+        "Adapté au téléphone et à l'ordinateur",
+        "Formation de base pour gérer produits et commandes",
       ],
+      extras: [...commonExtras, "Frais liés aux services de paiement"],
+      delay: "3 à 4 semaines",
+      toDecide: [...commonDecisions, "Moyens de paiement proposés aux clients"],
     },
   ] satisfies Offer[],
+
+  /** Tableau comparatif (true = inclus, false = non inclus, texte = précision, null = à préciser dans le devis). */
+  comparison: [
+    { label: "Nombre de pages", essentiel: "Jusqu'à 3", vitrine: "Jusqu'à 5", ecommerce: "Pages principales" },
+    { label: "Délai indicatif", essentiel: "≈ 1 semaine", vitrine: "≈ 2 semaines", ecommerce: "3 à 4 semaines" },
+    { label: "Design personnalisé", essentiel: true, vitrine: true, ecommerce: null },
+    { label: "Adapté téléphone et ordinateur", essentiel: true, vitrine: true, ecommerce: true },
+    { label: "Formulaire de contact", essentiel: true, vitrine: true, ecommerce: null },
+    { label: "Bouton WhatsApp", essentiel: true, vitrine: true, ecommerce: null },
+    { label: "Liens vers les réseaux sociaux", essentiel: true, vitrine: true, ecommerce: null },
+    { label: "Carte Google Maps", essentiel: false, vitrine: true, ecommerce: null },
+    { label: "Optimisation SEO de base", essentiel: false, vitrine: true, ecommerce: null },
+    { label: "Catalogue de produits", essentiel: false, vitrine: false, ecommerce: "Jusqu'à 30" },
+    { label: "Panier et commande en ligne", essentiel: false, vitrine: false, ecommerce: true },
+    { label: "Formation pour gérer la boutique", essentiel: false, vitrine: false, ecommerce: true },
+  ] satisfies ComparisonRow[],
 
   audiences: [
     {
       id: "restaurant",
       label: "Restaurants & cafés",
+      short: "Menu, horaires, réservation",
       title: "Votre menu et vos horaires, faciles à trouver sur téléphone.",
       intro: "Vos clients vous cherchent souvent au dernier moment. Le site leur donne les réponses tout de suite.",
       examples: [
@@ -148,6 +215,7 @@ export const siteConfig = {
     {
       id: "commerce",
       label: "Commerces",
+      short: "Produits, horaires, adresse",
       title: "Votre boutique de quartier, visible en ligne.",
       intro: "Une adresse web à partager pour montrer ce que vous vendez et donner envie de passer.",
       examples: [
@@ -158,20 +226,9 @@ export const siteConfig = {
       ],
     },
     {
-      id: "services",
-      label: "Prestataires de services",
-      title: "Des services expliqués clairement, des demandes plus précises.",
-      intro: "Artisan, cabinet, salon, consultant : le site présente votre savoir-faire et filtre les demandes.",
-      examples: [
-        "La liste de vos services, expliqués simplement",
-        "Votre zone d'intervention",
-        "Les étapes de votre façon de travailler",
-        "Un formulaire de demande de devis ou de rendez-vous",
-      ],
-    },
-    {
       id: "boutique",
       label: "Boutiques en ligne",
+      short: "Catalogue, panier, commandes",
       title: "Un catalogue en ligne pour vendre au-delà d'Instagram.",
       intro: "Vous vendez déjà sur les réseaux ? Le site organise vos produits et simplifie les commandes.",
       examples: [
@@ -181,20 +238,147 @@ export const siteConfig = {
         "Les informations de livraison et de contact",
       ],
     },
+    {
+      id: "services",
+      label: "Prestataires de services",
+      short: "Services, méthode, rendez-vous",
+      title: "Des services expliqués clairement, des demandes plus précises.",
+      intro: "Consultant, agence, traiteur, événementiel ou cabinet : le site présente votre savoir-faire et filtre les demandes.",
+      examples: [
+        "La liste de vos services, expliqués simplement",
+        "Votre zone d'intervention",
+        "Les étapes de votre façon de travailler",
+        "Un formulaire de demande de devis ou de rendez-vous",
+      ],
+    },
+    {
+      id: "beaute",
+      label: "Beauté & bien-être",
+      short: "Prestations, tarifs, rendez-vous",
+      title: "Vos prestations et vos tarifs, pour réserver sans hésiter.",
+      intro: "Salon de coiffure, institut, spa ou hammam : vos clients voient vos soins et vos prix, puis prennent rendez-vous en un message.",
+      examples: [
+        "La carte des prestations avec les tarifs",
+        "Des photos de votre salon et de vos réalisations",
+        "Les horaires et l'adresse avec l'itinéraire",
+        "Un bouton WhatsApp pour prendre rendez-vous",
+      ],
+      demo: {
+        name: "Salon Démo",
+        tagline: "Coiffure, soins et beauté",
+        items: ["Brushing · 80 DH", "Soin du visage · 250 DH", "Hammam et gommage · 150 DH"],
+        cta: "Prendre rendez-vous",
+      },
+    },
+    {
+      id: "tourisme",
+      label: "Riads & tourisme",
+      short: "Chambres, activités, réservation",
+      title: "Votre riad ou vos excursions, présentés aux voyageurs.",
+      intro: "Maison d'hôtes, riad, hôtel ou agence d'excursions : les voyageurs découvrent vos chambres et vos activités et vous contactent directement.",
+      examples: [
+        "Des photos de vos chambres ou de vos activités",
+        "Les prestations et les tarifs indicatifs",
+        "La localisation et l'accès",
+        "Un formulaire ou WhatsApp pour les demandes de réservation",
+      ],
+      demo: {
+        name: "Riad Démo",
+        tagline: "Maison d'hôtes au cœur de la médina",
+        items: ["Chambre double avec patio", "Suite avec terrasse", "Excursion à la journée"],
+        cta: "Demander une réservation",
+      },
+    },
+    {
+      id: "immobilier",
+      label: "Immobilier",
+      short: "Biens, visites, contact",
+      title: "Vos biens présentés clairement, des demandes de visite plus sérieuses.",
+      intro: "Agence ou promoteur : chaque bien a sa fiche avec photos et informations, et vos clients demandent une visite en un clic.",
+      examples: [
+        "Des fiches de biens avec photos, surface et prix",
+        "Un classement par type : vente ou location",
+        "La présentation de votre agence",
+        "Un bouton pour demander une visite",
+      ],
+      demo: {
+        name: "Immo Démo",
+        tagline: "Vente et location d'appartements",
+        items: ["Appartement 3 pièces · 95 m²", "Villa avec jardin · 220 m²", "Studio meublé · 40 m²"],
+        cta: "Demander une visite",
+      },
+    },
+    {
+      id: "artisans",
+      label: "Artisans & BTP",
+      short: "Savoir-faire, chantiers, devis",
+      title: "Votre savoir-faire visible, des demandes de devis près de chez vous.",
+      intro: "Plombier, électricien, menuisier, peintre ou entreprise de travaux : montrez vos réalisations et votre zone d'intervention.",
+      examples: [
+        "Vos types de travaux, expliqués simplement",
+        "Des photos avant / après de vos chantiers",
+        "Votre zone d'intervention",
+        "Un bouton pour appeler ou demander un devis",
+      ],
+      demo: {
+        name: "Atelier Démo",
+        tagline: "Menuiserie et aménagement sur mesure",
+        items: ["Cuisines sur mesure", "Dressings et placards", "Portes et fenêtres"],
+        cta: "Demander un devis",
+      },
+    },
+    {
+      id: "formation",
+      label: "Écoles & formation",
+      short: "Cours, horaires, inscription",
+      title: "Vos cours et vos programmes, faciles à comprendre pour les familles.",
+      intro: "Centre de langues, soutien scolaire, école privée ou formation professionnelle : parents et élèves trouvent les programmes, les horaires et s'inscrivent.",
+      examples: [
+        "La liste des cours et des niveaux",
+        "Les horaires et les modalités d'inscription",
+        "La présentation de l'équipe pédagogique",
+        "Un formulaire de demande d'inscription",
+      ],
+      demo: {
+        name: "Centre Démo",
+        tagline: "Cours de langues et soutien scolaire",
+        items: ["Anglais · tous niveaux", "Français · préparation aux examens", "Soutien en mathématiques"],
+        cta: "Demander une inscription",
+      },
+    },
+    {
+      id: "auto",
+      label: "Auto & location",
+      short: "Véhicules, services, réservation",
+      title: "Vos véhicules et vos services, réservés en quelques messages.",
+      intro: "Location de voitures, garage ou lavage auto : vos clients voient vos offres et vous contactent directement.",
+      examples: [
+        "Vos véhicules avec photos et tarifs",
+        "Les services proposés : entretien, réparation, lavage",
+        "Les conditions et les horaires",
+        "Un bouton WhatsApp pour réserver",
+      ],
+      demo: {
+        name: "Auto Démo",
+        tagline: "Location de voitures",
+        items: ["Citadine · dès 250 DH / jour", "Berline · dès 400 DH / jour", "SUV · dès 600 DH / jour"],
+        cta: "Réserver un véhicule",
+      },
+    },
   ] satisfies Audience[],
 
   steps: [
     {
       title: "Vous envoyez votre demande",
-      text: "Par le formulaire ou par WhatsApp, en quelques lignes.",
+      text: "En quelques lignes, par le formulaire : elle nous arrive directement sur WhatsApp.",
     },
     {
       title: "Nous échangeons",
-      text: "Nous revenons vers vous pour comprendre votre activité et votre besoin.",
+      text: "Par WhatsApp, téléphone ou visio, où que vous soyez au Maroc, pour comprendre votre activité et votre besoin.",
     },
     {
       title: "Vous recevez un devis écrit",
-      text: "Il précise la formule, le contenu prévu, le prix et le délai.",
+      text: "Il précise la formule, le contenu prévu, le prix et le délai. Vous versez 50 % d'acompte pour lancer le projet.",
     },
     {
       title: "Nous créons votre site",
@@ -202,9 +386,12 @@ export const siteConfig = {
     },
     {
       title: "Mise en ligne",
-      text: "Votre site devient accessible à son adresse, sur ordinateur et sur téléphone.",
+      text: "Vous réglez le solde de 50 % et votre site devient accessible à son adresse, sur ordinateur et sur téléphone.",
     },
   ],
+
+  /** Modalités de paiement (confirmées). */
+  payment: "50 % d'acompte au lancement du projet, 50 % à la livraison du site.",
 
   /** Comment le devis est préparé (bloc « confiance »). */
   quotePreparation: {
@@ -260,6 +447,12 @@ export const siteConfig = {
       confirmed: true,
     },
     {
+      question: "Travaillez-vous avec des clients partout au Maroc ?",
+      answer:
+        "Oui. Nous travaillons à distance avec des clients dans tout le Maroc : les échanges se font par WhatsApp, téléphone ou visio, et vous suivez l'avancement de votre site en ligne. Que vous soyez à Casablanca, Agadir ou Oujda, le déroulement est le même.",
+      confirmed: true,
+    },
+    {
       question: "Mon site sera-t-il bien affiché sur téléphone ?",
       answer:
         "Oui. Toutes nos formules incluent l'adaptation mobile et ordinateur. C'est essentiel : la plupart de vos clients vous chercheront depuis leur téléphone, souvent au dernier moment.",
@@ -280,13 +473,13 @@ export const siteConfig = {
     {
       question: "Combien de temps prend le projet ?",
       answer:
-        "Cela dépend de la formule et de la rapidité avec laquelle les contenus sont réunis. Le délai de réalisation est indiqué noir sur blanc dans votre devis, pour que vous puissiez vous organiser. Plus vos textes et photos sont prêts tôt, plus votre site est en ligne rapidement.",
+        "Comptez environ 1 semaine pour le Site Essentiel, environ 2 semaines pour la Vitrine professionnelle et 3 à 4 semaines pour le Site e-commerce. Ces délais sont indicatifs et démarrent à la réception de vos contenus (textes, photos, logo) : plus ils sont prêts tôt, plus votre site est en ligne rapidement. Le délai de votre projet est confirmé noir sur blanc dans le devis.",
       confirmed: true,
     },
     {
       question: "Comment se déroule le paiement ?",
       answer:
-        "Les modalités de paiement sont précisées dans le devis, avant le début du travail : combien, à quel moment et par quel moyen. Le prix de la formule est celui affiché sur cette page, et tout élément en supplément est indiqué clairement à part.",
+        "En deux fois : 50 % d'acompte au lancement du projet, puis 50 % à la livraison du site. Vous ne payez donc le solde qu'une fois votre site terminé. Le prix de la formule est celui affiché sur cette page, et tout élément en supplément est indiqué clairement à part dans le devis.",
       confirmed: true,
     },
     {
@@ -298,7 +491,7 @@ export const siteConfig = {
     {
       question: "Comment se passe une demande de devis ?",
       answer:
-        "Vous remplissez le formulaire en moins d'une minute (4 champs). Nous revenons vers vous pour comprendre votre besoin, puis vous recevez un devis écrit qui précise la formule, le contenu prévu, le prix et le délai. La demande est gratuite et sans engagement : vous décidez ensuite.",
+        "Vous répondez à 4 étapes rapides (formule, projet, coordonnées, vérification) : votre demande s'ouvre ensuite dans WhatsApp, il suffit d'appuyer sur Envoyer. Nous revenons vers vous pour comprendre votre besoin, puis vous recevez un devis écrit qui précise la formule, le contenu prévu, le prix et le délai. La demande est gratuite et sans engagement : vous décidez ensuite.",
       confirmed: true,
     },
     {
@@ -328,16 +521,24 @@ export function filled(value: string | null | undefined): string | null {
   return isPlaceholder(value) ? null : (value as string);
 }
 
+/** Numéro au format marocain lisible (ex. « 07 83 68 22 52 »), ou null s'il n'est pas renseigné. */
+export function phoneDisplay(): string | null {
+  const number = filled(siteConfig.contact.whatsapp)?.replace(/\D/g, "");
+  if (!number) return null;
+  const local = number.startsWith("212") ? `0${number.slice(3)}` : number;
+  return local.replace(/(\d{2})(?=\d)/g, "$1 ");
+}
+
+/** Lien d'appel téléphonique, ou null s'il n'est pas renseigné. */
+export function phoneLink(): string | null {
+  const number = filled(siteConfig.contact.whatsapp)?.replace(/\D/g, "");
+  return number ? `tel:+${number}` : null;
+}
+
 /** Lien WhatsApp, ou null tant que le numéro n'est pas renseigné. */
 export function whatsappLink(message?: string): string | null {
   const number = filled(siteConfig.contact.whatsapp)?.replace(/\D/g, "");
   if (!number) return null;
   const text = message ? `?text=${encodeURIComponent(message)}` : "";
   return `https://wa.me/${number}${text}`;
-}
-
-/** Phrase sur le délai de réponse, ou null s'il n'est pas encore défini. */
-export function responseTimeText(): string | null {
-  const delay = filled(siteConfig.contact.responseDelay);
-  return delay ? `Nous vous répondons sous ${delay}.` : null;
 }

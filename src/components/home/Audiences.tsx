@@ -2,62 +2,84 @@
 
 import { useRef, useState, type KeyboardEvent } from "react";
 import { buttonPrimary, buttonSecondary, container, eyebrow, sectionTitle } from "@/components/ui/styles";
-import { siteConfig, type AudienceId } from "@/lib/site-config";
-import { demoMockups } from "./DemoMockups";
+import { getContent } from "@/lib/content";
+import { getDictionary } from "@/lib/dictionary";
+import type { Lang } from "@/lib/i18n";
+import type { AudienceId } from "@/lib/site-config";
+import { ActivityIcon } from "./ActivityIcon";
+import { DemoMockup } from "./DemoMockups";
+import { Tilt } from "./Tilt";
 
-const audiences = siteConfig.audiences;
+/** Événement écouté par le formulaire pour présélectionner l'activité. */
+export const ACTIVITY_EVENT = "nour:choisir-activite";
 
-function AudienceIcon({ id }: { id: AudienceId }) {
-  const paths: Record<AudienceId, React.JSX.Element> = {
-    restaurant: <path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-2 0-3 3-3 6s1 4 3 4v8" />,
-    commerce: <path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6" />,
-    services: <path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.6-.6-.6-2.6z" />,
-    boutique: <path d="M5 8h14l-1.2 12H6.2zM9 8V6a3 3 0 0 1 6 0v2" />,
-  };
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {paths[id]}
-    </svg>
-  );
+function sendActivity(label: string) {
+  window.dispatchEvent(new CustomEvent<string>(ACTIVITY_EVENT, { detail: label }));
 }
 
-export function Audiences() {
+export function Audiences({ lang }: { lang: Lang }) {
+  const t = getDictionary(lang);
+  const audiences = getContent(lang).audiences;
   const [activeId, setActiveId] = useState<AudienceId>("restaurant");
   const tabRefs = useRef<Partial<Record<AudienceId, HTMLButtonElement | null>>>({});
+  const panelRef = useRef<HTMLDivElement>(null);
+  const demoRef = useRef<HTMLElement>(null);
   const active = audiences.find((audience) => audience.id === activeId) ?? audiences[0];
-  const { Mockup, label } = demoMockups[active.id];
 
-  // Flèches gauche/droite pour passer d'un onglet à l'autre au clavier.
+  /** Au clic, affiche l'activité puis descend jusqu'à sa démonstration. */
+  function select(id: AudienceId) {
+    setActiveId(id);
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Sur ordinateur, le détail et la démonstration sont côte à côte : on montre tout le bloc.
+    // Sur téléphone, la démonstration est sous le texte : on la centre à l'écran.
+    const phone = window.matchMedia("(max-width: 1023px)").matches;
+    requestAnimationFrame(() =>
+      (phone ? demoRef.current : panelRef.current)?.scrollIntoView({
+        behavior: smooth ? "smooth" : "auto",
+        block: phone ? "center" : "start",
+      }),
+    );
+  }
+
+  // Flèches du clavier pour passer d'une activité à l'autre (inversées en arabe, qui se lit de droite à gauche).
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    const forward = lang === "ar" ? "ArrowLeft" : "ArrowRight";
+    const backward = lang === "ar" ? "ArrowRight" : "ArrowLeft";
+    const step = { [forward]: 1, ArrowDown: 1, [backward]: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
     event.preventDefault();
     const index = audiences.findIndex((audience) => audience.id === activeId);
-    const next = audiences[(index + (event.key === "ArrowRight" ? 1 : -1) + audiences.length) % audiences.length];
+    const next = audiences[(index + step + audiences.length) % audiences.length];
     setActiveId(next.id);
     tabRefs.current[next.id]?.focus();
   }
 
   return (
-    <section id="demonstrations" className="reveal relative overflow-hidden py-20 sm:py-28">
-      <div aria-hidden="true" className="absolute -right-40 top-20 h-96 w-96 rounded-full bg-electrique/10 blur-3xl" />
+    <section id="demonstrations" className="relative overflow-hidden py-20 sm:py-28">
+      <div aria-hidden="true" data-parallax="0.12" className="absolute -right-40 top-20 h-96 w-96 rounded-full bg-electrique/10 blur-3xl" />
+      <div aria-hidden="true" data-parallax="0.18" className="absolute -left-40 bottom-10 h-80 w-80 rounded-full bg-electrique/5 blur-3xl" />
+
       <div className={`${container} relative`}>
-        <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr] lg:items-end">
-          <div>
-            <p className={eyebrow}>Pour qui · Démonstrations</p>
-            <h2 className={`${sectionTitle} mt-3`}>Un site pensé pour votre activité.</h2>
-          </div>
-          <p className="text-lg leading-relaxed text-texte-doux">
-            Choisissez votre activité pour voir ce que votre site peut présenter. Les exemples sont des{" "}
-            <strong className="font-semibold text-marine">démonstrations fictives</strong>, pas des projets clients.
+        {/* En-tête */}
+        <div data-stagger className="mx-auto max-w-3xl text-center">
+          <p className={eyebrow}>{t.audiences.eyebrow}</p>
+          <h2 data-split className={`${sectionTitle} mt-3`}>
+            {t.audiences.titleStart}{" "}
+            <span className="bg-linear-to-r from-electrique to-marine bg-clip-text text-transparent rtl:bg-linear-to-l">
+              {t.audiences.titleHighlight}
+            </span>
+          </h2>
+          <p className="mt-5 text-lg leading-relaxed text-texte-doux">
+            {t.audiences.intro(audiences.length)}
           </p>
         </div>
 
-        {/* Onglets */}
+        {/* Grille des activités */}
         <div
           role="tablist"
-          aria-label="Types d'activité"
+          aria-label={t.audiences.tablist}
           onKeyDown={onKeyDown}
-          className="-mx-4 mt-10 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden"
+          className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
         >
           {audiences.map((audience) => {
             const selected = audience.id === activeId;
@@ -73,69 +95,108 @@ export function Audiences() {
                 aria-selected={selected}
                 aria-controls="panneau-activite"
                 tabIndex={selected ? 0 : -1}
-                onClick={() => setActiveId(audience.id)}
-                className={`flex shrink-0 items-center gap-2.5 rounded-full border px-5 py-3 text-[15px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electrique ${
+                onClick={() => select(audience.id)}
+                className={`card-in group relative flex items-center gap-3 rounded-2xl border p-3 text-start transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electrique sm:flex-col sm:items-start sm:p-5 ${
                   selected
-                    ? "border-marine bg-marine text-white shadow-lg shadow-marine/20"
-                    : "border-gris bg-white text-marine hover:border-electrique/50 hover:text-electrique"
+                    ? "border-marine bg-marine text-white shadow-xl shadow-marine/25"
+                    : "border-gris bg-white text-marine hover:-translate-y-0.5 hover:border-electrique/40 hover:shadow-lg hover:shadow-marine/5"
                 }`}
               >
-                <span className={selected ? "text-electrique-clair" : "text-electrique"}>
-                  <AudienceIcon id={audience.id} />
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors sm:h-11 sm:w-11 ${
+                    selected
+                      ? "pop bg-electrique text-white shadow-lg shadow-electrique/40"
+                      : "bg-electrique/10 text-electrique group-hover:bg-electrique/15"
+                  }`}
+                >
+                  <ActivityIcon id={audience.id} size={22} />
                 </span>
-                {audience.label}
+                <span>
+                  <span className="block text-sm font-semibold leading-snug sm:text-base">{audience.label}</span>
+                  <span className={`mt-1 hidden text-[13px] leading-snug sm:block ${selected ? "text-white/65" : "text-texte-doux"}`}>
+                    {audience.short}
+                  </span>
+                </span>
+                {selected && (
+                  <span aria-hidden="true" className="absolute end-4 top-4 hidden h-2 w-2 sm:block rounded-full bg-electrique-clair shadow-[0_0_10px_2px] shadow-electrique" />
+                )}
               </button>
             );
           })}
         </div>
 
-        {/* Panneau */}
+        <p data-reveal className="mt-5 text-center text-[15px] text-texte-doux">
+          {t.audiences.notListed}{" "}
+          <a
+            href="#devis"
+            onClick={() => sendActivity(t.audiences.otherActivity)}
+            className="font-semibold text-electrique underline-offset-4 hover:underline"
+          >
+            {t.audiences.notListedLink} <span aria-hidden="true" className="nudge-arrow">{t.arrow}</span>
+          </a>
+        </p>
+
+        {/* Détail de l'activité choisie */}
         <div
+          ref={panelRef}
+          data-reveal="zoom"
           id="panneau-activite"
           role="tabpanel"
           aria-labelledby={`onglet-${active.id}`}
-          className="mt-8 grid items-center gap-10 rounded-3xl border border-gris bg-white p-6 shadow-xl shadow-marine/5 sm:p-10 lg:grid-cols-[1fr_1.15fr] lg:gap-14"
+          className="mt-8 scroll-mt-28 grid items-center gap-10 rounded-3xl border border-gris bg-white p-6 shadow-xl shadow-marine/5 sm:p-10 lg:grid-cols-[1fr_1.1fr] lg:gap-14"
         >
           <div key={active.id} className="motion-safe:animate-[fade-in_0.4s_ease-out]">
-            <h3 className="font-display text-2xl font-bold leading-snug text-marine sm:text-3xl">{active.title}</h3>
+            <p className="inline-flex items-center gap-2 rounded-full bg-electrique/10 px-3 py-1 text-sm font-semibold text-electrique">
+              <ActivityIcon id={active.id} size={16} />
+              {active.label}
+            </p>
+            <h3 className="mt-4 font-display text-2xl font-bold leading-snug text-marine sm:text-3xl">{active.title}</h3>
             <p className="mt-3 text-lg leading-relaxed text-texte-doux">{active.intro}</p>
 
             <p className="mt-7 text-sm font-semibold uppercase tracking-[0.12em] text-electrique">
-              Ce que votre site peut présenter
+              {t.audiences.canShow}
             </p>
-            <ul className="mt-4 space-y-3">
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
               {active.examples.map((example) => (
-                <li key={example} className="flex gap-3 text-marine">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-electrique/10 text-electrique">
-                    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                <li key={example} className="flex gap-3 rounded-xl bg-casse p-3 text-[15px] leading-snug text-marine">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-electrique text-white">
+                    <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                   </span>
                   {example}
                 </li>
               ))}
             </ul>
-            <p className="mt-4 text-sm text-texte-doux">Le contenu exact dépend de la formule choisie.</p>
+            <p className="mt-4 text-sm text-texte-doux">{t.audiences.dependsOnOffer}</p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <a href="#devis" data-cta={`activite-${active.id}`} className={buttonPrimary}>
-                Parler de mon projet
+              <a
+                href="#devis"
+                data-cta={`activite-${active.id}`}
+                data-magnetic
+                onClick={() => sendActivity(active.label)}
+                className={`${buttonPrimary} shine relative overflow-hidden`}
+              >
+                {t.audiences.cta} <span aria-hidden="true" className="nudge-arrow">{t.arrow}</span>
               </a>
               <a href="#offres" className={buttonSecondary}>
-                Voir les offres
+                {t.audiences.seeOffers}
               </a>
             </div>
           </div>
 
-          <figure key={`demo-${active.id}`} className="relative motion-safe:animate-[fade-in_0.5s_ease-out]">
-            <span className="absolute -top-3 left-4 z-10 rounded-full bg-marine px-3 py-1 text-xs font-semibold text-white shadow-md">
-              Démonstration
+          <figure ref={demoRef} key={`demo-${active.id}`} className="relative motion-safe:animate-[fade-in_0.5s_ease-out]">
+            <span className="absolute -top-3 start-4 z-10 rounded-full bg-marine px-3 py-1 text-xs font-semibold text-white shadow-md">
+              {t.audiences.demoBadge}
             </span>
-            <div role="img" aria-label={label}>
-              <Mockup />
-            </div>
+            <Tilt>
+              <div role="img" aria-label={t.audiences.demoAria(active.label)}>
+                <DemoMockup audience={active} lang={lang} />
+              </div>
+            </Tilt>
             <figcaption className="mt-3 text-center text-xs text-texte-doux">
-              Exemple fictif créé pour illustrer, sans lien avec un client réel.
+              {t.audiences.demoCaption}
             </figcaption>
           </figure>
         </div>

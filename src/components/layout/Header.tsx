@@ -5,15 +5,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Logo } from "./Logo";
 import { buttonPrimary } from "@/components/ui/styles";
+import { getDictionary } from "@/lib/dictionary";
+import { homePath, otherLang, sectionHref, type Lang } from "@/lib/i18n";
 
-// Dans l'ordre des sections de la page d'accueil.
-const links = [
-  { id: "demonstrations", label: "Pour qui", hint: "Restaurants, commerces, services, boutiques" },
-  { id: "offres", label: "Offres & tarifs", hint: "Trois formules à prix affichés" },
-  { id: "methode", label: "Méthode", hint: "De la demande à la mise en ligne" },
-  { id: "nour-web", label: "À propos", hint: "Qui est Nour Web" },
-  { id: "questions", label: "FAQ", hint: "Les réponses avant de vous lancer" },
-];
+/** Identifiants des sections de l'accueil, dans l'ordre de la page. */
+const sectionIds = ["demonstrations", "offres", "methode", "nour-web", "questions"];
 
 /** Section actuellement visible, pour mettre en évidence le lien du menu. */
 function useActiveSection(enabled: boolean) {
@@ -21,8 +17,8 @@ function useActiveSection(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled) return;
-    const sections = links
-      .map((link) => document.getElementById(link.id))
+    const sections = sectionIds
+      .map((id) => document.getElementById(id))
       .filter((section): section is HTMLElement => section !== null);
 
     const observer = new IntersectionObserver(
@@ -55,13 +51,38 @@ function unlockPageScroll() {
   document.body.style.overflow = "";
 }
 
-export function Header() {
+/** Lien vers l'autre langue du site (français ↔ arabe marocain). */
+function LanguageSwitch({ lang, onClick, className = "" }: { lang: Lang; onClick?: () => void; className?: string }) {
+  const t = getDictionary(lang).languageSwitch;
+  const target = otherLang(lang);
+  return (
+    <Link
+      href={homePath(target)}
+      hrefLang={target}
+      lang={target}
+      onClick={onClick}
+      aria-label={t.aria}
+      className={`items-center justify-center gap-1.5 rounded-xl border border-white/15 font-semibold text-white transition-colors hover:border-white/40 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electrique-clair ${className}`}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+      </svg>
+      {t.label}
+    </Link>
+  );
+}
+
+export function Header({ lang }: { lang: Lang }) {
+  const t = getDictionary(lang);
+  const links = t.header.links;
+  const home = homePath(lang);
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const progress = useRef<HTMLDivElement>(null);
-  const active = useActiveSection(pathname === "/");
+  const active = useActiveSection(pathname === home);
 
   /** Ferme le menu et débloque tout de suite le défilement de la page. */
   function closeMenu() {
@@ -77,11 +98,21 @@ export function Header() {
   function goToSection(event: MouseEvent<HTMLAnchorElement>, id: string) {
     closeMenu();
     const target = document.getElementById(id);
-    if (pathname !== "/" || !target) return;
+    if (pathname !== home || !target) return;
     event.preventDefault();
     const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     target.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
     history.pushState(null, "", `#${id}`);
+  }
+
+  /** Logo : sur l'accueil, remonte en douceur tout en haut au lieu de recharger la page. */
+  function goHome(event: MouseEvent<HTMLAnchorElement>) {
+    closeMenu();
+    if (pathname !== home) return;
+    event.preventDefault();
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+    history.pushState(null, "", home);
   }
 
   // Ombre sous l'en-tête dès que la page défile, et barre de progression de lecture.
@@ -124,15 +155,15 @@ export function Header() {
 
   return (
     <header
-      className={`sticky top-0 z-50 px-3 py-3 transition-colors duration-300 sm:px-4 ${
-        scrolled || open ? "bg-transparent" : "bg-marine"
+      className={`header-in sticky top-0 z-50 bg-marine px-3 py-3 transition-shadow duration-300 sm:px-4 ${
+        scrolled || open ? "shadow-[0_12px_30px_-12px_rgb(11_31_58_/_0.6)]" : ""
       }`}
     >
       <a
         href="#contenu"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded focus:bg-white focus:px-3 focus:py-2"
+        className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-10 focus:rounded focus:bg-white focus:px-3 focus:py-2"
       >
-        Aller au contenu
+        {t.header.skip}
       </a>
 
       {/* Fond assombri derrière le menu mobile */}
@@ -146,10 +177,10 @@ export function Header() {
 
       {/* Barre flottante */}
       <div
-        className={`relative mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-2xl border pl-3 pr-2 transition-[background-color,box-shadow,border-color] duration-300 sm:pl-4 ${
+        className={`relative mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-2xl border ps-3 pe-2 transition-[background-color,box-shadow,border-color] duration-300 sm:ps-4 ${
           scrolled || open
-            ? "border-white/10 bg-marine/90 shadow-[0_18px_40px_-16px_rgb(11_31_58_/_0.7)] backdrop-blur-xl"
-            : "border-white/10 bg-white/[0.04] backdrop-blur-md"
+            ? "border-white/15 bg-white/[0.07]"
+            : "border-white/10 bg-white/[0.04]"
         }`}
       >
         {/* Reflet lumineux sur le bord supérieur */}
@@ -158,16 +189,16 @@ export function Header() {
           className="pointer-events-none absolute inset-x-10 -top-px h-px bg-linear-to-r from-transparent via-electrique-clair/70 to-transparent"
         />
 
-        <Logo />
+        <Logo lang={lang} onClick={goHome} />
 
-        <nav aria-label="Navigation principale" className="hidden lg:block">
+        <nav aria-label={t.header.navMain} className="hidden lg:block">
           <ul className="flex items-center gap-1 text-sm font-medium">
             {links.map((link) => {
               const isActive = active === link.id;
               return (
                 <li key={link.id}>
                   <Link
-                    href={`/#${link.id}`}
+                    href={sectionHref(lang, link.id)}
                     onClick={(event) => goToSection(event, link.id)}
                     aria-current={isActive ? "true" : undefined}
                     className={`relative block rounded-xl px-3.5 py-2 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electrique-clair ${
@@ -189,9 +220,11 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <LanguageSwitch lang={lang} className="hidden h-10 px-3 text-sm sm:inline-flex" />
           <Link
-            href="/#devis"
+            href={sectionHref(lang, "devis")}
             data-cta="header-devis"
+            data-magnetic
             onClick={(event) => goToSection(event, "devis")}
             className="group relative inline-flex items-center gap-2 overflow-hidden whitespace-nowrap rounded-xl bg-electrique px-4 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_-4px] shadow-electrique transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_32px_-2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-5"
           >
@@ -200,9 +233,11 @@ export function Header() {
               aria-hidden="true"
               className="absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-white/25 blur-sm transition-transform duration-700 group-hover:translate-x-[400%]"
             />
-            <span className="relative sm:hidden">Devis</span>
-            <span className="relative hidden sm:inline">Demander un devis</span>
-            <span aria-hidden="true" className="relative hidden transition-transform group-hover:translate-x-0.5 sm:inline">→</span>
+            <span className="relative sm:hidden">{t.header.ctaShort}</span>
+            <span className="relative hidden sm:inline">{t.header.cta}</span>
+            <span aria-hidden="true" className="relative hidden transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 sm:inline">
+              {t.arrow}
+            </span>
           </Link>
           <button
             ref={menuButton}
@@ -210,7 +245,7 @@ export function Header() {
             className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 text-white transition-colors hover:bg-white/10 lg:hidden"
             aria-expanded={open}
             aria-controls="menu-mobile"
-            aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
+            aria-label={open ? t.header.closeMenu : t.header.openMenu}
             onClick={() => setOpen((value) => !value)}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -243,7 +278,7 @@ export function Header() {
         <div aria-hidden="true" className="absolute inset-x-4 -bottom-px h-0.5 overflow-hidden rounded-full">
           <div
             ref={progress}
-            className="h-full origin-left bg-linear-to-r from-electrique via-electrique-clair to-white"
+            className="h-full origin-left bg-linear-to-r rtl:origin-right rtl:bg-linear-to-l from-electrique via-electrique-clair to-white"
             style={{ transform: "scaleX(0)" }}
           />
         </div>
@@ -251,7 +286,7 @@ export function Header() {
         {/* Menu mobile : panneau sous la barre, par-dessus la page */}
         <nav
           id="menu-mobile"
-          aria-label="Navigation mobile"
+          aria-label={t.header.navMobile}
           hidden={!open}
           className="absolute inset-x-0 top-full mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl border border-white/10 bg-marine p-2 shadow-2xl shadow-black/40 lg:hidden"
         >
@@ -261,7 +296,7 @@ export function Header() {
               return (
                 <li key={link.id}>
                   <Link
-                    href={`/#${link.id}`}
+                    href={sectionHref(lang, link.id)}
                     onClick={(event) => goToSection(event, link.id)}
                     aria-current={isActive ? "true" : undefined}
                     className={`group flex items-center gap-4 rounded-xl px-3 py-3 transition-colors hover:bg-white/5 ${isActive ? "bg-white/10" : ""}`}
@@ -278,20 +313,23 @@ export function Header() {
                       <span className="block font-semibold text-white">{link.label}</span>
                       <span className="block text-sm text-white/55">{link.hint}</span>
                     </span>
-                    <span aria-hidden="true" className="text-electrique-clair transition-transform group-hover:translate-x-1">→</span>
+                    <span aria-hidden="true" className="text-electrique-clair transition-transform group-hover:translate-x-1 rtl:group-hover:-translate-x-1">
+                      {t.arrow}
+                    </span>
                   </Link>
                 </li>
               );
             })}
             <li className="mt-2 border-t border-white/10 px-1 pb-1 pt-3">
               <Link
-                href="/#devis"
+                href={sectionHref(lang, "devis")}
                 onClick={(event) => goToSection(event, "devis")}
                 className={`${buttonPrimary} w-full py-3.5`}
               >
-                Parler de mon projet →
+                {t.header.mobileCta} {t.arrow}
               </Link>
-              <p className="mt-2.5 text-center text-xs text-white/55">Demande gratuite, réponse par devis écrit.</p>
+              <p className="mt-2.5 text-center text-xs text-white/55">{t.header.mobileNote}</p>
+              <LanguageSwitch lang={lang} onClick={closeMenu} className="mt-3 flex w-full py-3 text-sm sm:hidden" />
             </li>
           </ul>
         </nav>
